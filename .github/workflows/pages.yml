@@ -49,6 +49,11 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html style.css app.js core.js manifest.webmanifest vendor fonts icons panneaux _site/
+          # Un numéro de version évite que le téléphone garde d'anciens fichiers.
+          v=${GITHUB_SHA::7}
+          sed -i "s/style\.css\"/style.css?$v\"/; s/app\.js\"/app.js?$v\"/" _site/index.html
+          sed -i "s/core\.js'/core.js?$v'/" _site/app.js
+          grep -c "?$v" _site/index.html _site/app.js
           du -sh _site/panneaux; ls -S -l _site/panneaux | head -3
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

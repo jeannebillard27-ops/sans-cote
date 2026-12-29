@@ -28,12 +28,16 @@ const recents = () => store.get('recents', []);
 
 async function suggest(text) {
   const url = 'https://data.geopf.fr/geocodage/completion/?' + new URLSearchParams({
-    text, type: 'StreetAddress,PositionOfInterest', maximumResponses: '6', terr: 'METROPOLE',
+    text, type: 'StreetAddress,PositionOfInterest', maximumResponses: '8', terr: 'METROPOLE',
   });
   const res = await fetch(url);
   if (!res.ok) throw new Error('adresse');
   const data = await res.json();
-  return (data.results || []).map((r) => ({ label: r.fulltext, p: [r.y, r.x] }));
+  // Les lieux à moins de 80 km de l'autre adresse, ou de Paris par défaut, passent en premier.
+  const ref = (picked.from || picked.to)?.p || [48.8566, 2.3522];
+  const found = (data.results || []).map((r) => ({ label: r.fulltext, p: [r.y, r.x] }));
+  const far = (f) => dist(f.p, ref) > 80000;
+  return [...found.filter((f) => !far(f)), ...found.filter(far)];
 }
 
 function setPlace(which, place) {
@@ -158,6 +162,10 @@ $('form').addEventListener('submit', async (e) => {
   if ($('go').disabled) return;
   document.activeElement?.blur();
   $('go').disabled = true;
+  // On masque l'ancien trajet pour ne jamais ouvrir le mauvais.
+  current = null;
+  layer.clearLayers();
+  $('result').hidden = $('more').hidden = true;
   try {
     const from = await resolve('from'), to = await resolve('to');
     const d = dist(from.p, to.p);
@@ -258,7 +266,7 @@ async function drawProfile(route, up) {
   const box = $('profile');
   box.replaceChildren(el('figcaption', { textContent: 'Chargement du relief…' }));
   try { route.profile ??= await profile(route); } catch { route.profile = null; }
-  if (current.selected !== route) return;
+  if (current?.selected !== route) return;
   const pr = route.profile;
   if (!pr || pr.length < 2) { box.replaceChildren(el('figcaption', { textContent: 'Relief indisponible pour le moment.' })); return; }
   const W = 360, H = 120, zs = pr.map((p) => p.z), lo = Math.min(...zs), hi = Math.max(...zs);

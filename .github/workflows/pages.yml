@@ -28,12 +28,23 @@ jobs:
         with:
           path: panneaux
           key: panneaux-${{ steps.week.outputs.w }}-${{ hashFiles('tools/panneaux.py') }}
+          restore-keys: panneaux-
       - name: Feux et panneaux d'Île-de-France
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           pip install --quiet osmium
-          curl -fsSL --retry 4 -o idf.osm.pbf https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf
-          python tools/panneaux.py idf.osm.pbf panneaux
+          for u in \
+            https://download.geofabrik.de/europe/france/ile-de-france/ile-de-france-latest.osm.pbf \
+            https://download.openstreetmap.fr/extracts/europe/france/ile_de_france-latest.osm.pbf; do
+            echo "Essai : $u"
+            if curl -fL -sS --retry 4 --retry-all-errors --retry-delay 10 --connect-timeout 20 -o idf.osm.pbf "$u" \
+              && python tools/panneaux.py idf.osm.pbf neuf; then
+              rm -rf panneaux && mv neuf panneaux
+              exit 0
+            fi
+          done
+          # Aucun téléchargement possible : on garde la copie précédente si elle existe.
+          test -f panneaux/index.json
       - name: Prépare le site
         run: |
           mkdir _site

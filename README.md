@@ -22,7 +22,7 @@ Les bouchons, les priorités à droite et les panneaux absents d'OpenStreetMap n
 
 ## Feux et panneaux
 
-La publication télécharge les données OpenStreetMap d'Île-de-France chez Geofabrik, chaque lundi et à chaque modification, puis en garde une copie dans `panneaux/`. Hors d'Île-de-France, l'application interroge le service public Overpass, parfois saturé.
+La publication télécharge les données OpenStreetMap d'Île-de-France chez Geofabrik ou OpenStreetMap France, chaque lundi et à chaque modification, puis en garde une copie dans `panneaux/`. Hors d'Île-de-France, l'application interroge le service public Overpass, parfois saturé.
 
 ## Fichiers
 

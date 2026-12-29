@@ -14,7 +14,7 @@ Aucune clé, aucun compte, aucun coût. Les services sont gratuits et partagés 
 
 ## Mise en ligne
 
-Settings > Pages > Source : « Deploy from a branch », branche `main`, dossier `/ (root)`.
+Settings > Pages > Source : « GitHub Actions ». Chaque modification sur `main` publie le site.
 
 ## Limites
 

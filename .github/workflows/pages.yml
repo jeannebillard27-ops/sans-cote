@@ -2,6 +2,8 @@ name: Mise en ligne
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '23 3 * * 1'
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,14 +15,33 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     environment:
       name: github-pages
       url: ${{ steps.d.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - id: week
+        run: echo "w=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: panneaux
+          key: panneaux-${{ steps.week.outputs.w }}-${{ hashFiles('tools/panneaux.py') }}
+      - name: Feux et panneaux d'Île-de-France
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pip install --quiet osmium
+          curl -fsSL --retry 4 -o idf.osm.pbf https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf
+          python tools/panneaux.py idf.osm.pbf panneaux
+      - name: Prépare le site
+        run: |
+          mkdir _site
+          cp -r index.html style.css app.js core.js manifest.webmanifest vendor fonts icons panneaux _site/
+          du -sh _site/panneaux; ls -S -l _site/panneaux | head -3
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
       - id: d
         uses: actions/deploy-pages@v4

@@ -151,7 +151,62 @@ export function overpassQuery(routes) {
   return `[out:json][timeout:25];(${nodes})->.n;.n out;way(bn.n)[highway];out geom;(${rings});out geom;`;
 }
 
+// Copie locale des panneaux d'Île-de-France, préparée chaque semaine par GitHub (tools/panneaux.py).
+let index;
+const tileCache = new Map();
+const NAMES = ['traffic_signals', 'stop', 'give_way'];
+
+export function parseTiles(tiles) {
+  const nodes = [], parents = new Map(), rings = [];
+  const line = (la, lo, v) => {
+    const pts = [];
+    for (let i = 0; i < v.length; i += 2) pts.push([(la + v[i]) / 1e6, (lo + v[i + 1]) / 1e6]);
+    return makeLine(pts);
+  };
+  for (const t of tiles) {
+    for (const [la, lo, kind, dir, ways] of t.n) {
+      const id = nodes.length, tags = { highway: NAMES[kind] };
+      if (dir) tags.direction = dir === 1 ? 'forward' : 'backward';
+      nodes.push({ id, p: [la / 1e6, lo / 1e6], tags });
+      parents.set(id, ways.map(([ow, i, v]) => ({ way: { tags: { oneway: ow ? 'yes' : '' }, ...line(la, lo, v) }, i })));
+    }
+    for (const [la, lo, v] of t.r) rings.push(line(la, lo, v));
+  }
+  return { nodes, parents, rings };
+}
+
+export function tilesFor(routes, step) {
+  const near = new Set(), under = new Set(), M = 0.003;
+  const id = (la, lo) => `${Math.floor(la / step + 1e-9)}_${Math.floor(lo / step + 1e-9)}`;
+  for (const r of routes) for (let s = 0; s <= r.cum[r.cum.length - 1] + 100; s += 100) {
+    const [la, lo] = at(r, s);
+    under.add(id(la, lo));
+    for (const a of [-M, M]) for (const b of [-M, M]) near.add(id(la + a, lo + b));
+  }
+  return { near: [...near], under: [...under] };
+}
+
+async function localSigns(routes) {
+  if (!index) {
+    const r = await getJson('panneaux/index.json');
+    if (!r.ok) return null;
+    index = r.data;
+  }
+  const { near, under } = tilesFor(routes, index.step);
+  if (!under.every((t) => index.full.includes(t))) return null;
+  const tiles = await Promise.all(near.filter((t) => index.files.includes(t)).map(async (t) => {
+    if (!tileCache.has(t)) {
+      const r = await getJson(`panneaux/${t}.json?${index.date}`);
+      if (!r.ok) throw new Error('signs');
+      tileCache.set(t, r.data);
+    }
+    return tileCache.get(t);
+  }));
+  return parseTiles(tiles);
+}
+
 async function fetchSigns(routes) {
+  try { const local = await localSigns(routes); if (local) return local; } catch { /* on passe au service public */ }
   const body = 'data=' + encodeURIComponent(overpassQuery(routes));
   for (let i = 0; i < OVERPASS.length; i++) {
     if (i) await wait(2000);
@@ -236,7 +291,19 @@ function facesUs(node, route, s, parents) {
   return false;
 }
 
-export function findStops(route, signs) {
+// Écarte d'emblée tout ce qui est loin du trajet, pour rester rapide sur un téléphone.
+function nearby(route, signs) {
+  const G = 0.0005, cells = new Set(), k = (a, b) => a * 1e6 + b;
+  for (let s = 0; s <= route.cum[route.cum.length - 1] + 20; s += 20) {
+    const [la, lo] = at(route, s), a = Math.floor(la / G), b = Math.floor(lo / G);
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) cells.add(k(a + i, b + j));
+  }
+  const has = (p) => cells.has(k(Math.floor(p[0] / G), Math.floor(p[1] / G)));
+  return { parents: signs.parents, nodes: signs.nodes.filter((n) => has(n.p)), rings: signs.rings.filter((r) => r.pts.some(has)) };
+}
+
+export function findStops(route, all) {
+  const signs = nearby(route, all);
   const found = [];
   const total = route.cum[route.cum.length - 1];
   for (const n of signs.nodes) {

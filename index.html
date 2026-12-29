@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sans côte</title>
+<meta name="description" content="Des trajets en voiture avec le moins d'arrêts en montée.">
+<meta name="theme-color" content="#0a3a82">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section class="side">
+    <header>
+      <svg class="logo" viewBox="0 0 48 44" aria-hidden="true"><path d="M24 4 45 40H3Z" fill="#fff" stroke="#d3202f" stroke-width="5" stroke-linejoin="round"/><path d="M14 34h20V21Z" fill="#15181d"/></svg>
+      <h1>Sans côte</h1>
+    </header>
+
+    <form id="form" autocomplete="off" novalidate>
+      <div class="places">
+        <div class="field">
+          <label for="from">Départ</label>
+          <input id="from" type="text" placeholder="Adresse ou lieu" enterkeyhint="next" role="combobox" aria-expanded="false" aria-controls="from-list" aria-autocomplete="list">
+          <button type="button" id="locate" class="mini">Ma position</button>
+          <ul id="from-list" class="list" role="listbox" aria-label="Propositions de départ" hidden></ul>
+        </div>
+        <div class="field">
+          <label for="to">Arrivée</label>
+          <input id="to" type="text" placeholder="Adresse ou lieu" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="to-list" aria-autocomplete="list">
+          <button type="button" id="swap" class="mini">Inverser</button>
+          <ul id="to-list" class="list" role="listbox" aria-label="Propositions d'arrivée" hidden></ul>
+        </div>
+      </div>
+
+      <details id="options">
+        <summary>Réglages <span id="summary"></span></summary>
+        <div class="opts">
+          <label for="limit">Je veux éviter les arrêts à partir de <output id="limit-out" for="limit"></output> de pente</label>
+          <input id="limit" type="range" min="2" max="8" step="1">
+          <label for="detour">Détour maximum</label>
+          <select id="detour">
+            <option value="5">5 minutes</option>
+            <option value="10">10 minutes</option>
+            <option value="15">15 minutes</option>
+            <option value="30">30 minutes</option>
+          </select>
+          <label class="check"><input id="noHighway" type="checkbox"> Limiter les autoroutes</label>
+          <label class="check"><input id="noToll" type="checkbox"> Limiter les péages</label>
+        </div>
+      </details>
+
+      <button id="go" class="primary" type="submit">Chercher le trajet</button>
+      <p id="status" role="status" aria-live="polite"></p>
+    </form>
+
+    <div id="result" hidden>
+      <div class="panel">
+        <p id="verdict"></p>
+        <p id="verdict-sub"></p>
+      </div>
+      <div id="choices" role="group" aria-label="Trajets proposés"></div>
+    </div>
+  </section>
+
+  <div id="map" role="region" aria-label="Carte du trajet"></div>
+
+  <section class="more" id="more" hidden>
+    <div class="send">
+      <a id="google" class="primary" target="_blank" rel="noopener">Ouvrir dans Google Maps</a>
+      <a id="apple" class="secondary" target="_blank" rel="noopener">Ouvrir dans Plans</a>
+      <p class="note">Le trajet part avec trois étapes pour rester sur la bonne route. Vérifie le tracé avant de démarrer.</p>
+    </div>
+    <h2>Arrêts en montée</h2>
+    <ol id="stops"></ol>
+    <h2>Relief du trajet</h2>
+    <figure id="profile"></figure>
+    <h2>Ce que l'application ne voit pas</h2>
+    <p>Les bouchons, les priorités à droite, les passages piétons sans feu et les panneaux absents d'OpenStreetMap. Les pentes sont calculées sur les 30 derniers mètres avant l'arrêt. Sur un pont ou dans un tunnel, le chiffre est moins fiable.</p>
+    <p class="note">Trajets : Valhalla et FOSSGIS. Feux et panneaux : © contributeurs OpenStreetMap. Altitudes, adresses et carte : IGN. Tes dernières adresses restent sur ton téléphone. Une recherche envoie le départ et l'arrivée à ces services.</p>
+  </section>
+</main>
+<noscript>Cette application a besoin de JavaScript.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
